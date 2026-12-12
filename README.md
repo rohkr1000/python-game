@@ -3,7 +3,7 @@
 A command-line game where the computer picks a secret number and you try to guess it in as few tries as possible.
 
 ## Features
-- Easy (1-10), medium (1-100), and hard (1-1000) difficulty
+- Easy (1-10), medium (1-50), and hard (1-100) difficulty
 - "Too high" / "Too low" hints after each guess
 - Counts your guesses
 - Handles invalid input without crashing
