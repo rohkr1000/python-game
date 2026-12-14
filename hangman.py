@@ -52,7 +52,7 @@ stages = [
 ========="""
 ]
 
-words = ["python", "laptop", "guitar", "rocket", "banana"] # Create a word list
+words = ["python", "laptop", "guitar", "rocket", "banana", "skewer"] # Create a word list
 secret = random.choice(words) # Computer randomly selects a word from list
 
 guessed = [] # Guessed letter list
