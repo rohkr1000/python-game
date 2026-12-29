@@ -1,6 +1,86 @@
 import random  # toolbox for shuffling
 import time # toolbox for timers
 
+def card_lines(card):
+    """Turn a card like "10♥" into 5 lines of ASCII art."""
+    rank = card[:-1]
+    suit = card[-1]
+    return [
+        "┌─────┐",
+        f"│{rank:<2}   │",   # :<2 pads to 2 wide, left-aligned: "K " or "10"
+        f"│  {suit}  │",
+        f"│   {rank:>2}│",   # :>2 pads to 2 wide, right-aligned: " K" or "10"
+        "└─────┘",
+    ]
+
+
+
+def hidden_card_lines():
+    """A face-down card: same size, filled with a pattern."""
+    return [
+        "┌─────┐",
+        "│░░░░░│",
+        "│░░░░░│",
+        "│░░░░░│",
+        "└─────┘",
+    ]
+
+
+
+def print_hand(hand, hide_second=False):
+    """Print cards side by side. hide_second=True shows the dealer's 2nd card face down."""
+    all_lines = []                          # one 5-line list per card
+    for i in range(len(hand)):
+        if hide_second and i == 1:
+            all_lines.append(hidden_card_lines())
+        else:
+            all_lines.append(card_lines(hand[i]))
+
+    for row in range(5):                    # print row 0 of every card, then row 1, ...
+        pieces = []
+        for lines in all_lines:
+            pieces.append(lines[row])       # this card's piece of the current row
+        print(" ".join(pieces))             # glue them with a space between cards
+
+
+
+# Takes a LIST of player hands, so it can draw both hands after a split.
+# During the deal you pass [player], a list with one hand in it.
+def show_table(hands, dealer, hide_dealer=True):
+    """Clear the screen, then draw the dealer on top and every player hand below."""
+    print("\033[2J\033[H", end="")         # NEW: special codes that clear the terminal
+    if hide_dealer:
+        print("Dealer:")
+    else:
+        print(f"Dealer:  (total: {hand_value(dealer)})")
+    print_hand(dealer, hide_second=hide_dealer)
+    print()
+    for i in range(len(hands)):
+        if len(hands) > 1:
+            print(f"Hand {i + 1}:  (total: {hand_value(hands[i])})")
+        else:
+            print(f"Player:  (total: {hand_value(hands[i])})")
+        print_hand(hands[i])
+    print()
+
+
+
+def build_shoe(num_decks):
+    """Make a shuffled shoe of num_decks full decks"""
+    cards = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+    suits = ["♠", "♥", "♦", "♣"]  
+
+    shoe = []
+    for _ in range(num_decks):                # repeat once per deck (6 times)
+        for rank in cards:                    # outer loop: each rank, "2" through "A"
+            for suit in suits:                # inner loop: all 4 suits for that rank
+                shoe.append(rank + suit)      
+
+    random.shuffle(shoe)                      # mix all 312 cards together 
+    return shoe                               
+
+
+
 def hand_value(hand):
     """Add up a hand of cards, treating aces as 11 or 1, whichever is better."""
     total = 0  # running total of the hand
@@ -24,8 +104,30 @@ def hand_value(hand):
 
     return total
 
+def is_soft(hand):
+    """True if the hand has an ace still counted an 11"""
+    total = 0
+    aces = 0
+    for card in hand:
+        rank = card[:-1]
+        if rank in ["J", "Q", "K"]:
+            total += 10
+        elif rank == "A":
+            total += 11
+            aces += 1
+        else:
+            total += int(rank)
 
-def play_hand(hand, deck, bet, money, can_surrender):
+    while total > 21 and aces > 0:
+        total -= 10
+        aces -= 1
+
+    return aces > 0
+
+
+
+# (1 or 2 after a split), so it can redraw the whole table after a hit or double.
+def play_hand(hand, deck, bet, money, can_surrender, hands, dealer, hand_num):
     """Play one hand. Returns the bet (doubling can change it) and whether you surrendered."""
     while True:
         # Build the menu fresh each time, so options vanish once you've hit
@@ -35,13 +137,16 @@ def play_hand(hand, deck, bet, money, can_surrender):
         options.append("stand")
         if can_surrender and len(hand) == 2:      # surrender: first two cards, no split
             options.append("surrender")
+        if len(hands) > 1:
+            print(f"Playing hand {hand_num}")   # which split hand is up
         # ", ".join() glues the list with commas; capitalize() uppercases the first letter
         choice = input(", ".join(options).capitalize() + "? ").lower().strip()
         if choice == "hit":
             hand.append(deck.pop())  # lists change in place, so the caller sees this card
-            print(f"Player: {' '.join(hand)}  (total: {hand_value(hand)})")
+            show_table(hands, dealer)          # CHANGED: redraw the table
             if hand_value(hand) > 21:
                 print("Bust!")
+                time.sleep(1)
                 break
         elif choice == "double":
             if len(hand) != 2:
@@ -52,15 +157,17 @@ def play_hand(hand, deck, bet, money, can_surrender):
                 continue
             bet *= 2                 # double the bet
             hand.append(deck.pop())  # exactly one more card
-            print(f"Player: {' '.join(hand)}  (total: {hand_value(hand)})")
+            show_table(hands, dealer)          # CHANGED: redraw the table
             if hand_value(hand) > 21:
                 print("Bust!")
+            time.sleep(1)
             break                    # no more cards after doubling
         elif choice == "surrender":
             if not can_surrender or len(hand) != 2:
                 print("You can't surrender now.")
                 continue
             print("You surrender. Half your bet back.")
+            time.sleep(1)
             return bet, True         # leave right away: this hand is over
         elif choice == "stand":
             break
@@ -69,6 +176,8 @@ def play_hand(hand, deck, bet, money, can_surrender):
     # Two values back: the bet (numbers don't change in place like lists)
     # and False, meaning you didn't surrender
     return bet, False
+
+
 
 def settle(hand, dealer, bet):
     """Decide one hand against the dealer. Returns +bet, -bet, or 0."""
@@ -89,10 +198,17 @@ def settle(hand, dealer, bet):
         return 0
 
 
+
 money = 100
+deck = build_shoe(6)
 
 while True:
 
+    if len(deck) < 312 * 0.25:                    # Casino reshuffle when about 25% of the shoe is left
+        print("Shuffling a new shoe...")
+        deck = build_shoe(6)
+
+    print(f"Cards left in shoe: {len(deck)}")
     try:
         bet = int(input(f"What is your bet? (Please input a number betwenn 1 and {money}) "))
     except ValueError:
@@ -105,41 +221,26 @@ while True:
         print("You don't have enough money!")
         continue
 
-    # One of each rank; combined with 4 suits below = 52 cards
-    cards = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"]
-    suits = ["♠", "♥", "♦", "♣"]
+    # Deal two cards each, alternating. Start with empty hands so
+    # show_table has both lists from the very first card.
+    player = []
+    dealer = []
 
-    deck = []                          # start with an empty deck
-    for rank in cards:                 # outer loop: each rank, "2" through "A"
-        for suit in suits:             # inner loop: all 4 suits for that rank
-            deck.append(rank + suit)   # "2" + "♠" -> "2♠"
-
-    random.shuffle(deck)  # shuffles deck in place (returns nothing)
-
-    # Deal two cards each. pop() removes the top card and hands it over.
-    player = [deck.pop()]
-    print(f"Player: {player[0]}")
+    player.append(deck.pop())
+    show_table([player], dealer)
     time.sleep(0.7)
 
-    dealer = [deck.pop()]
-    print(f"Dealer: {dealer[0]}")
+    dealer.append(deck.pop())
+    show_table([player], dealer)
     time.sleep(0.7)
 
     player.append(deck.pop())
-    print(f"Player: {player[1]}")
+    show_table([player], dealer)
     time.sleep(0.7)
     
     dealer.append(deck.pop())
-    print(f"Dealer: X")
+    show_table([player], dealer)   # 2nd dealer card shows face down
     time.sleep(0.7)
-
-    # " ".join() glues the list into one string with spaces between cards
-    print()
-    print(f"Player: {' '.join(player)}  (total: {hand_value(player)})")
-    print()
-    # Only show the dealer's first card; the second stays face down
-    print(f"Dealer: {dealer[0]}  X")
-
 
     # Insurance: only offered when the dealer shows an Ace.
     # It costs half your bet and pays 2 to 1 if the dealer has blackjack.
@@ -156,7 +257,14 @@ while True:
     player_bj = hand_value(player) == 21
     dealer_bj = hand_value(dealer) == 21
 
+    if player_bj or dealer_bj:
+        print("Dealer flips their hidden card...")
+        time.sleep(1)
+        show_table([player], dealer, hide_dealer=False)
+        time.sleep(0.5)
+
     # Settle the insurance side bet before the main hand
+    # (moved below the flip so the screen clear doesn't wipe the message)
     if insurance > 0:
         if dealer_bj:
             print(f"Insurance pays! +${insurance * 2}")
@@ -164,12 +272,9 @@ while True:
         else:
             print(f"No dealer blackjack. Insurance lost: -${insurance}")
             money -= insurance
+            time.sleep(1)
 
     if player_bj or dealer_bj:
-        print("Dealer flips their hidden card...")
-        time.sleep(1)
-        print(f"Dealer: {' '.join(dealer)}")
-        time.sleep(0.5)
         if player_bj and dealer_bj:
             print("Both blackjack. Push! $0")
         elif player_bj:
@@ -197,36 +302,33 @@ while True:
                 # Each card starts its own hand and gets one new card
                 hands = [[player[0], deck.pop()], [player[1], deck.pop()]]
                 bets = [bet, bet]
+                show_table(hands, dealer)   # CHANGED: draw both split hands
 
         # Play each hand one at a time
         surrendered = []   # True/False for each hand, lines up with hands and bets
         for i in range(len(hands)):
-            if len(hands) > 1:
-                print()
-                print(f"Hand {i + 1}: {' '.join(hands[i])}  (total: {hand_value(hands[i])})")
             # Money not already riding on your other hands, so doubling can't overspend
             available = money - (sum(bets) - bets[i])
             can_surrender = len(hands) == 1   # no surrender after a split
-            bets[i], gave_up = play_hand(hands[i], deck, bets[i], available, can_surrender)
+            bets[i], gave_up = play_hand(hands[i], deck, bets[i], available, can_surrender, hands, dealer, i + 1)
             surrendered.append(gave_up)
 
 
         print("Dealer flips their hidden card...")
         time.sleep(1)
-        print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
+        show_table(hands, dealer, hide_dealer=False)   # CHANGED: full table, dealer face up
 
-        # The dealer only plays if at least one of your hands is still alive
-        # (not busted and not surrendered)
+        # The dealer only plays if at least one of your hands is still alive (not busted)
         alive = False
         for i in range(len(hands)):
             if hand_value(hands[i]) <= 21:
                 alive = True
 
         if alive:
-            while hand_value(dealer) < 17:
+            while hand_value(dealer) < 17 or (hand_value(dealer) == 17 and is_soft(dealer)):
                 time.sleep(1)                # pause before each dealer card
                 dealer.append(deck.pop())
-                print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
+                show_table(hands, dealer, hide_dealer=False)   # CHANGED: redraw each dealer hit
 
         # Settle each hand against the dealer
         time.sleep(0.5)
