@@ -23,6 +23,58 @@ def hand_value(hand):
 
     return total
 
+
+def play_hand(hand, deck, bet, money):
+    """Play one hand. Returns the bet, since doubling down can change it."""
+    while True:
+        choice = input("Hit, double or stand? ").lower().strip()
+        if choice == "hit":
+            hand.append(deck.pop())  # lists change in place, so the caller sees this card
+            print(f"Player: {' '.join(hand)}  (total: {hand_value(hand)})")
+            if hand_value(hand) > 21:
+                print("Bust!")
+                break
+        elif choice == "double":
+            if len(hand) != 2:
+                print("You can only double on your first two cards.")
+                continue
+            if bet * 2 > money:
+                print("You don't have enough money to double!")
+                continue
+            bet *= 2                 # double the bet
+            hand.append(deck.pop())  # exactly one more card
+            print(f"Player: {' '.join(hand)}  (total: {hand_value(hand)})")
+            if hand_value(hand) > 21:
+                print("Bust!")
+            break                    # no more cards after doubling
+        elif choice == "stand":
+            break
+        else:
+            print("Type hit, stand, or double")
+
+    return bet  # numbers don't change in place like lists, so hand the new bet back
+
+
+def settle(hand, dealer, bet):
+    """Decide one hand against the dealer. Returns +bet, -bet, or 0."""
+    time.sleep(0.5)
+    if hand_value(hand) > 21:
+        print("You lose!")
+        return -bet
+    elif hand_value(dealer) > 21:
+        print("You win! Dealer busted!")
+        return bet
+    elif hand_value(dealer) < hand_value(hand):
+        print("You win!")
+        return bet
+    elif hand_value(dealer) > hand_value(hand):
+        print("You lose!")
+        return -bet
+    else:
+        print("Push!")
+        return 0
+
+
 money = 100
 
 while True:
@@ -69,11 +121,30 @@ while True:
     # Only show the dealer's first card; the second stays face down
     print(f"Dealer: {dealer[0]}  X")
 
+    insurance = 0
+    if dealer[0] == "A" and bet + bet // 2 <= money:
+        while True:
+            answer = input("Dealer shows Ace. Insurance? (y/n) ").lower().strip()
+            if answer in ["y", "n"]:
+                break
+            print("Please enter y or n. ")
+        if answer == "y":
+            insurance = bet // 2 # half of the bet, rounded down
 
     player_bj = hand_value(player) == 21
     dealer_bj = hand_value(dealer) == 21
 
+    if insurance > 0:
+        if dealer_bj:
+            print("Insurance pays!")
+            money += insurance * 2
+        else:
+            print("No dealer blackjack. Insurance lost.")
+            money -= insurance
+
+
     if player_bj or dealer_bj:
+        time.sleep(0.7)
         print(f"Dealer: {' '.join(dealer)}")
         if player_bj and dealer_bj:
             print("Both blackjack. Push!")
@@ -84,49 +155,51 @@ while True:
             print("Dealer has blackjack. You lose!")
             money -= bet
     else:
-        while True:
-            choice = input("Hit, double or stand? ").lower().strip()
-            if choice == "hit":
-                player.append(deck.pop())
-                print(f"Player: {' '.join(player)}  (total: {hand_value(player)})")
-                if hand_value(player) > 21:
-                    print("Bust!")
+        hands = [player]
+        bets = [bet]
+
+        # Splitting is allowed when both cards match and you can cover a second bet
+        if player[0] == player[1] and bet * 2 <= money:
+            while True:
+                split = input("Split? (y/n) ").lower().strip()
+                if split in ["y", "n"]:
                     break
-            elif choice == "double":
-                if len(player) == 2 and (bet * 2) <= money:
-                    bet *= 2
-                    player.append(deck.pop())
-                    print(f"Player: {' '.join(player)}  (total: {hand_value(player)})")
-                else:
-                    continue
-                break
-            elif choice == "stand":
-                break
-            else:
-                print("Type hit or stand")
+                print("Please enter y or n. ")
+
+            if split == "y":
+                # Each card starts its own hand and gets one new card
+                hands = [[player[0], deck.pop()], [player[1], deck.pop()]]
+                bets = [bet, bet]
+
+        # Play each hand one at a time
+        for i in range(len(hands)):
+            if len(hands) > 1:
+                print()
+                print(f"Hand {i + 1}: {' '.join(hands[i])}  (total: {hand_value(hands[i])})")
+            # Money not already riding on your other hands, so doubling can't overspend
+            available = money - (sum(bets) - bets[i])
+            bets[i] = play_hand(hands[i], deck, bets[i], available)
 
 
         print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
 
-        if hand_value(player) <= 21:
+        # The dealer only plays if at least one of your hands is still alive
+        alive = False
+        for hand in hands:
+            if hand_value(hand) <= 21:
+                alive = True
+
+        if alive:
             while hand_value(dealer) < 17:
+                time.sleep(0.7)
                 dealer.append(deck.pop())
                 print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
 
-        if hand_value(player) > 21:
-            money -= bet
-            print("You lose!")
-        elif hand_value(dealer) > 21:
-            money += bet
-            print("You win! Dealer busted!")
-        elif hand_value(dealer) < hand_value(player):
-            money += bet
-            print("You win!")
-        elif hand_value(dealer) > hand_value(player):
-            money -= bet
-            print("You lose!")
-        else:
-            print("Push!")
+        # Settle each hand against the dealer
+        for i in range(len(hands)):
+            if len(hands) > 1:
+                print(f"Hand {i + 1}: ", end="")  # end="" keeps the result on the same line
+            money += settle(hands[i], dealer, bets[i])
 
     print(f"${money} remaining")
 
