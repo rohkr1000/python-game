@@ -34,8 +34,13 @@ while True: # Loops forever
     else:
         max_number = 100
     play_game(max_number) # Calling function
-    answer = input("Play again? (y/n): ").strip().lower() # User prompt asking to play again (strip and lower removes extra spaces and makes input lowercase)
-    if answer != "y":
-        break # Ends while loop since user chose not to play again
 
-print("Thanks for playing!")
+    while True:
+        answer = input("Play again? (y/n): ").strip().lower() # User prompt asking to play again (strip and lower removes extra spaces and makes input lowercase)
+        if answer in ["y", "n"]:
+            break # Ends while loop since user chose not to play again
+        print("Please enter y or n")
+
+    if answer == "n":
+        print("Thanks for playing!")
+        break
