@@ -5,7 +5,7 @@ import random  # Importing python toolbox (selected random numbers)
 def play_game(max_number): # Defining the game as a function
     print("Hi, welcome to the game!")   
 
-    secret = random.randint(1,max_number) # Computer picks random number between 1-100
+    secret = random.randint(1, max_number) # Computer picks random number between 1-100
     guess = 0 # Initialize guess to initialize loop
     guess_count =  0 # Set guess count variable
 
@@ -37,10 +37,10 @@ while True: # Loops forever
 
     while True:
         answer = input("Play again? (y/n): ").strip().lower() # User prompt asking to play again (strip and lower removes extra spaces and makes input lowercase)
-        if answer in ["y", "n"]:
-            break # Ends while loop since user chose not to play again
+        if answer in ["y", "n"]: # Ensure user inputs only y or n
+            break # Ends while loop since user inputted invalid value
         print("Please enter y or n")
 
     if answer == "n":
         print("Thanks for playing!")
-        break
+        break # Ends while loop since user chose not to play again
