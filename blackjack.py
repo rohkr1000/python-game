@@ -2,26 +2,26 @@ import random  # toolbox for shuffling
 import time # toolbox for timers
 
 def hand_value(hand):
-        """Add up a hand of cards, treating aces as 11 or 1, whichever is better."""
-        total = 0  # running total of the hand
-        aces = 0   # how many aces are counted as 11 right now
+    """Add up a hand of cards, treating aces as 11 or 1, whichever is better."""
+    total = 0  # running total of the hand
+    aces = 0   # how many aces are counted as 11 right now
 
-        for card in hand:              # look at each card one at a time
-            if card in ["J", "Q", "K"]:
-                total += 10            # face cards are worth 10
-            elif card == "A":
-                total += 11            # count aces as 11 to start
-                aces += 1              # and remember we have one
-            else:
-                total += int(card)     # number cards: "7" -> 7
+    for card in hand:              # look at each card one at a time
+        if card in ["J", "Q", "K"]:
+            total += 10            # face cards are worth 10
+        elif card == "A":
+            total += 11            # count aces as 11 to start
+            aces += 1              # and remember we have one
+        else:
+            total += int(card)     # number cards: "7" -> 7
 
-        # If we're over 21 and have an ace counted as 11,
-        # switch it to 1 (subtract 10). Repeat for each ace if needed.
-        while total > 21 and aces > 0:
-            total -= 10
-            aces -= 1
+    # If we're over 21 and have an ace counted as 11,
+    # switch it to 1 (subtract 10). Repeat for each ace if needed.
+    while total > 21 and aces > 0:
+        total -= 10
+        aces -= 1
 
-        return total
+    return total
 
 money = 100
 
@@ -69,41 +69,64 @@ while True:
     # Only show the dealer's first card; the second stays face down
     print(f"Dealer: {dealer[0]}  X")
 
-    while True:
-        choice = input("Hit or stand? ").lower().strip()
-        if choice == "hit":
-            player.append(deck.pop())
-            print(f"Player: {' '.join(player)}  (total: {hand_value(player)})")
-            if hand_value(player) > 21:
-                print("Bust!")
-                break
-        elif choice == "stand":
-            break
+
+    player_bj = hand_value(player) == 21
+    dealer_bj = hand_value(dealer) == 21
+
+    if player_bj or dealer_bj:
+        print(f"Dealer: {' '.join(dealer)}")
+        if player_bj and dealer_bj:
+            print("Both blackjack. Push!")
+        elif player_bj:
+            print("Blackjack!")
+            money += int(bet * 1.5)
         else:
-            print("Type hit or stand")
-
-
-    print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
-
-    if hand_value(player) <= 21:
-        while hand_value(dealer) < 17:
-            dealer.append(deck.pop())
-            print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
-
-    if hand_value(player) > 21:
-        money -= bet
-        print("You lose!")
-    elif hand_value(dealer) > 21:
-        money += bet
-        print("You win! Dealer busted!")
-    elif hand_value(dealer) < hand_value(player):
-        money += bet
-        print("You win!")
-    elif hand_value(dealer) > hand_value(player):
-        money -= bet
-        print("You lose!")
+            print("Dealer has blackjack. You lose!")
+            money -= bet
     else:
-        print("Push!")
+        while True:
+            choice = input("Hit, double or stand? ").lower().strip()
+            if choice == "hit":
+                player.append(deck.pop())
+                print(f"Player: {' '.join(player)}  (total: {hand_value(player)})")
+                if hand_value(player) > 21:
+                    print("Bust!")
+                    break
+            elif choice == "double":
+                if len(player) == 2 and (bet * 2) <= money:
+                    bet *= 2
+                    player.append(deck.pop())
+                    print(f"Player: {' '.join(player)}  (total: {hand_value(player)})")
+                else:
+                    continue
+                break
+            elif choice == "stand":
+                break
+            else:
+                print("Type hit or stand")
+
+
+        print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
+
+        if hand_value(player) <= 21:
+            while hand_value(dealer) < 17:
+                dealer.append(deck.pop())
+                print(f"Dealer: {' '.join(dealer)} (total: {hand_value(dealer)})")
+
+        if hand_value(player) > 21:
+            money -= bet
+            print("You lose!")
+        elif hand_value(dealer) > 21:
+            money += bet
+            print("You win! Dealer busted!")
+        elif hand_value(dealer) < hand_value(player):
+            money += bet
+            print("You win!")
+        elif hand_value(dealer) > hand_value(player):
+            money -= bet
+            print("You lose!")
+        else:
+            print("Push!")
 
     print(f"${money} remaining")
 
